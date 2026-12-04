@@ -1,0 +1,56 @@
+
+name: Build ADD PAY APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Find and Extract Android ZIP
+        run: |
+          mkdir extracted
+          ZIP=$(find . -maxdepth 1 -iname '*.zip' | head -n 1)
+
+          if [ -z "$ZIP" ]; then
+            echo "Android ZIP not found!"
+            exit 1
+          fi
+
+          unzip -q "$ZIP" -d extracted
+
+          WRAPPER=$(find extracted -type f -name gradlew | head -n 1)
+
+          if [ -z "$WRAPPER" ]; then
+            echo "Gradle wrapper not found!"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$(dirname "$WRAPPER")" >> $GITHUB_ENV
+          chmod +x "$WRAPPER"
+
+      - name: Build ADD PAY APK
+        run: |
+          cd "$PROJECT_DIR"
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ADD-PAY-APK
+          path: extracted/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
